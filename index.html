@@ -49,12 +49,20 @@
 *{box-sizing:border-box; margin:0; padding:0;}
 html{height:100%;}
 body{
-  min-height:100%; background:var(--paper); color:var(--ink);
+  min-height:100%; background-color:var(--paper); color:var(--ink);
   font-family:var(--disp); font-size:var(--t-base); line-height:1.45;
   -webkit-font-smoothing:antialiased; touch-action:manipulation;
   background-image:
     radial-gradient(1200px 600px at 50% -10%, rgba(210,65,46,.045), transparent 60%);
+  transition:background-color .4s ease;
 }
+/* round-type wash: know the mode from peripheral vision, no reading needed */
+body.round-twin{background-color:color-mix(in oklab, var(--paper) 88%, var(--c-twin));}
+body.round-imp{background-color:color-mix(in oklab, var(--paper) 88%, var(--c-imp));}
+body.round-echo{background-color:color-mix(in oklab, var(--paper) 88%, var(--c-echo));}
+body.round-twin .tile{border-color:color-mix(in srgb, var(--line) 55%, var(--c-twin));}
+body.round-imp .tile{border-color:color-mix(in srgb, var(--line) 55%, var(--c-imp));}
+body.round-echo .tile{border-color:color-mix(in srgb, var(--line) 55%, var(--c-echo));}
 button{font-family:inherit; color:inherit; background:none; border:none; cursor:pointer;}
 button:focus-visible, a:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:var(--r-sm);}
 #app{max-width:480px; margin:0 auto; min-height:100dvh; display:flex; flex-direction:column;
@@ -224,7 +232,7 @@ footer{text-align:center; padding:var(--sp-4) 0 var(--sp-2); font-family:var(--m
    GLYPH RUSH v0.1 — a daily symbol-speed game
    Rabbi Dan Medwin + Claude, 2026
    ══════════════════════════════════════════════════════════ */
-var VERSION = "0.2";
+var VERSION = "0.3";
 var EPOCH = "2026-07-12";              // day #1
 var SITE = "techrabbi.org/glyphrush";
 
@@ -450,6 +458,7 @@ function tick(){
 }
 function stopClock(){
   cancelAnimationFrame(S.raf); S.roundStart=0; $("inkline").classList.remove("on");
+  setRoundTint(null);
   if(typeof PAUSE!=="undefined"&&PAUSE.active){ PAUSE.active=false; var w=$("pauseWrap"); if(w)w.remove(); }
 }
 
@@ -566,8 +575,13 @@ function nextPracticeRound(){
            k:type==="twin"?[6,9,12,12,16,16][lvl]:[9,12,12,16,20,20][lvl]};
   return buildRound(cfg,rng,true);
 }
+function setRoundTint(type){
+  document.body.classList.remove("round-twin","round-imp","round-echo");
+  if(type)document.body.classList.add("round-"+type);
+}
 function renderRound(){
   var r=S.rounds[S.ri],html,label;
+  setRoundTint(r.type);
   var roundLbl=S.mode==="daily"?("Round "+(S.ri+1)+"/"+S.rounds.length):("Practice · "+(S.practiceCount+1));
   if(r.type==="twin"){
     label='Find the <em class="c-twin">twin</em>';
