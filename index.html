@@ -235,7 +235,7 @@ footer{text-align:center; padding:var(--sp-4) 0 var(--sp-2); font-family:var(--m
    GLYPH RUSH v0.1 — a daily symbol-speed game
    Rabbi Dan Medwin + Claude, 2026
    ══════════════════════════════════════════════════════════ */
-var VERSION = "0.4";
+var VERSION = "0.5";
 var EPOCH = "2026-07-12";              // day #1
 var SITE = "techrabbi.org/glyphrush";
 
@@ -374,6 +374,7 @@ function save(d){ try{ localStorage.setItem("gr_data",JSON.stringify(d)); }catch
 var DB=store();
 DB.games=DB.games||{};      // dayNum -> {ms, rounds:[..], official:true}
 DB.streak=DB.streak||0; DB.lastDay=DB.lastDay||0; DB.vault=!!DB.vault; DB.practiceRounds=DB.practiceRounds||0;
+DB.practiceStreak=DB.practiceStreak||0; DB.practiceStreakBest=DB.practiceStreakBest||0;
 
 /* ─── Date helpers ─────────────────────────────────────── */
 function todayStr(){ var d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -606,7 +607,7 @@ function renderRound(){
     '<button class="pausebtn" id="pauseBtn" aria-label="pause">'+IC.pause+'</button>'+
     '<span class="clock" id="clock">'+fmt(elapsedTotal())+"</span></div>"+
     '<p class="prompt">'+label+"</p>"+html+
-    (S.mode==="practice"?'<div class="practice-meta">level '+(Math.min(5,Math.floor(S.practiceCount/3))+1)+" · "+DB.practiceRounds+" lifetime rounds</div><div class=\"quitrow\"><button id=\"quitBtn\">end practice</button></div>":"")+
+    (S.mode==="practice"?'<div class="practice-meta">level '+(Math.min(5,Math.floor(S.practiceCount/3))+1)+" · streak "+DB.practiceStreak+" (best "+DB.practiceStreakBest+')</div><div class="quitrow"><button id="quitBtn">end practice</button></div>':"")+
    "</div>";
   if(r.type==="echo"){
     $("yesBtn").onclick=function(){answerEcho(true);};
@@ -686,7 +687,15 @@ function finishRound(r){
   var roundMs=performance.now()-S.roundStart;
   S.total+=roundMs; S.roundStart=0;
   S.results.push({type:r.type,ms:roundMs,misses:r._misses});
-  if(S.mode==="practice"){ DB.practiceRounds++; S.practiceCount++; save(DB); }
+  if(S.mode==="practice"){
+    DB.practiceRounds++; S.practiceCount++;
+    if(r._misses>0){ DB.practiceStreak=0; }
+    else{
+      DB.practiceStreak++;
+      if(DB.practiceStreak>DB.practiceStreakBest)DB.practiceStreakBest=DB.practiceStreak;
+    }
+    save(DB);
+  }
   setTimeout(function(){
     if(S.mode==="daily"){
       S.ri++;
@@ -774,6 +783,8 @@ function goStats(){
       '<div class="statcard"><div class="v">'+days.length+'</div><div class="l">dailies played</div></div>'+
       '<div class="statcard"><div class="v">'+(best!==null?fmt(best):"—")+'</div><div class="l">best time</div></div>'+
       '<div class="statcard"><div class="v">'+(days.length?fmt(sum/days.length):"—")+'</div><div class="l">average</div></div>'+
+      '<div class="statcard"><div class="v">'+DB.practiceStreakBest+'</div><div class="l">best practice streak</div></div>'+
+      '<div class="statcard"><div class="v">'+DB.practiceRounds+'</div><div class="l">practice rounds</div></div>'+
     "</div>"+
     '<div><div class="histo">'+bars+'</div><div class="histo-lbl">last 14 days</div></div>'+
     '<div class="vault-row'+(DB.vault?" found":"")+'">'+
