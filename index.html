@@ -236,7 +236,7 @@ footer{text-align:center; padding:var(--sp-4) 0 var(--sp-2); font-family:var(--m
    GLYPH RUSH v0.1 — a daily symbol-speed game
    Rabbi Dan Medwin + Claude, 2026
    ══════════════════════════════════════════════════════════ */
-var VERSION = "0.6";
+var VERSION = "0.7";
 var EPOCH = "2026-07-12";              // day #1
 var SITE = "techrabbi.org/glyphrush";
 
@@ -502,7 +502,7 @@ function showHelp(then){
     "<h3>How to rush</h3>"+
     '<div class="how"><div class="mini">'+glyphSVG(g)+'</div><p><b class="c-twin">Find the twin.</b> One tile matches the marked glyph exactly. Tap it.</p></div>'+
     '<div class="how"><div class="mini">'+glyphSVG(mutate(g,rng,1))+'</div><p><b class="c-imp">Spot the impostor.</b> Every tile matches — except one. Tap the odd one out.</p></div>'+
-    '<div class="how"><div class="mini">'+glyphSVG(genGlyph(rng,4))+'</div><p><b class="c-echo">Scan the row.</b> Does either marked glyph appear below? Yes or no.</p></div>'+
+    '<div class="how"><div class="mini">'+glyphSVG(genGlyph(rng,4))+'</div><p><b class="c-echo">Scan the row.</b> Does either marked glyph appear below? Tap the match — or answer No.</p></div>'+
     '<p style="font-size:14px;color:var(--muted);">Wrong taps cost +1.5s. The clock is the score.</p>'+
     '<button class="btn btn-primary" id="helpGo">Ready</button>'+
    "</div>";
@@ -599,7 +599,7 @@ function renderRound(){
   }else{
     label='Does <em class="c-echo">either</em> appear below?';
     html='<div class="targetbox t-echo"><div class="cell">'+glyphSVG(r.t1)+'</div><div class="cell">'+glyphSVG(r.t2)+"</div></div>"+
-      '<div class="echo-row">'+r.row.map(function(g){return '<div class="tile" aria-hidden="true">'+glyphSVG(g)+"</div>";}).join("")+"</div>"+
+      '<div class="echo-row">'+r.row.map(function(g,ri){return '<button class="tile" data-e="'+ri+'" aria-label="row glyph '+(ri+1)+'">'+glyphSVG(g)+"</button>";}).join("")+"</div>"+
       '<div class="yesno">'+
         '<button class="btn btn-primary" id="yesBtn">Yes</button>'+
         '<button class="btn no" id="noBtn">No</button>'+
@@ -616,6 +616,9 @@ function renderRound(){
   if(r.type==="echo"){
     $("yesBtn").onclick=function(){answerEcho(true);};
     $("noBtn").onclick=function(){answerEcho(false);};
+    Array.prototype.forEach.call(screen.querySelectorAll(".tile[data-e]"),function(el){
+      el.addEventListener("click",function(){answerEchoTile(parseInt(el.getAttribute("data-e"),10),el);});
+    });
   }else{
     Array.prototype.forEach.call(screen.querySelectorAll(".tile[data-i]"),function(el){
       el.addEventListener("click",function(){answerTile(parseInt(el.getAttribute("data-i"),10),el);});
@@ -629,7 +632,8 @@ function renderRound(){
 }
 
 /* ─── Hint: fades out wrong options; one use, then a cooldown ── */
-var HINT_COOLDOWN_MS=45000;   // tunable
+var HINT_COOLDOWN_MS=15000;   // tunable
+var HINT_REMOVES=2;           // tiles faded per use
 var hintReadyAt=0;
 function refreshHintBtn(){
   var b=$("hintBtn"); if(!b)return;
@@ -656,7 +660,7 @@ function useHint(){
     }
     var cand=[];
     for(i=0;i<tiles.length;i++){ if(i!==protect&&!tiles[i].classList.contains("hinted"))cand.push(i); }
-    for(n=0;n<2&&cand.length;n++){
+    for(n=0;n<HINT_REMOVES&&cand.length;n++){
       pick=cand.splice(Math.floor(Math.random()*cand.length),1)[0];
       tiles[pick].classList.add("hinted"); used=true;
     }
@@ -668,7 +672,7 @@ function useHint(){
       if(grid[i].classList.contains("hinted")||grid[i].disabled)continue;
       wrong.push(i);
     }
-    var kill=Math.ceil(wrong.length/2);
+    var kill=Math.min(HINT_REMOVES,wrong.length);
     for(n=0;n<kill&&wrong.length;n++){
       pick=wrong.splice(Math.floor(Math.random()*wrong.length),1)[0];
       grid[pick].classList.add("hinted"); used=true;
@@ -737,6 +741,20 @@ function answerEcho(saidYes){
   if(!right){ r._misses++; S.total+=PENALTY_MS; sfx("bad"); }
   else sfx("ok");
   finishRound(r);
+}
+function answerEchoTile(i,el){
+  var r=S.rounds[S.ri];
+  if(r._done)return;
+  var g=r.row[i];
+  if(canon(g)===canon(r.t1)||canon(g)===canon(r.t2)){   // tapping the match = Yes
+    r._done=true; el.classList.add("hit"); sfx("ok");
+    finishRound(r);
+  }else{                                                 // wrong glyph: miss, keep going
+    r._misses++; S.total+=PENALTY_MS;
+    el.classList.add("miss"); el.disabled=true; sfx("bad");
+    var c=$("clock"); if(c){c.classList.remove("penalty"); void c.offsetWidth; c.classList.add("penalty");}
+    setTimeout(function(){el.classList.remove("miss");},350);
+  }
 }
 function finishRound(r){
   var roundMs=performance.now()-S.roundStart;
